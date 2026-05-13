@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auditoría Eléctrica — Proyecto EAU</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg: #080c14;
+    --surface: #0d1623;
+    --surface2: #101d2e;
+    --border: #1a2e45;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #39ff14;
+    --warn: #ffbe00;
+    --text: #c8dff0;
+    --text2: #6a8fa8;
+    --glow: 0 0 20px rgba(0,212,255,0.3);
+    --glow2: 0 0 20px rgba(255,107,53,0.3);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at 20% 10%, rgba(0,212,255,0.05) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 90%, rgba(255,107,53,0.05) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* GRID BACKGROUND */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+  /* HEADER */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 28px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--accent);
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+    background: linear-gradient(180deg, var(--accent), var(--accent2));
+  }
+  .header-title { display: flex; align-items: baseline; gap: 16px; }
+  .header-title h1 {
+    font-size: 28px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, var(--accent), #a0e8ff);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .header-title .subtitle { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--accent); letter-spacing: 3px; }
+  .header-meta { text-align: right; }
+  .header-meta .date { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--text2); }
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(57,255,20,0.1); border: 1px solid var(--accent3);
+    color: var(--accent3); padding: 4px 12px; font-size: 11px;
+    letter-spacing: 2px; font-family: 'Share Tech Mono', monospace; margin-top: 4px;
+  }
+  .status-badge::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--accent3); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; }
+  .tab {
+    padding: 10px 24px; background: var(--surface); border: 1px solid var(--border);
+    color: var(--text2); cursor: pointer; font-family: 'Rajdhani'; font-size: 14px;
+    font-weight: 600; letter-spacing: 1px; text-transform: uppercase; transition: all .2s;
+    position: relative;
+  }
+  .tab:hover { color: var(--accent); border-color: var(--accent); }
+  .tab.active {
+    background: rgba(0,212,255,0.1); color: var(--accent);
+    border-color: var(--accent); box-shadow: var(--glow);
+  }
+  .tab.active::after {
+    content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 2px;
+    background: var(--accent);
+  }
+
+  /* PANEL */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* KPI ROW */
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 20px 22px; position: relative; overflow: hidden;
+    transition: transform .2s, box-shadow .2s;
+  }
+  .kpi:hover { transform: translateY(-2px); box-shadow: var(--glow); }
+  .kpi::after {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--accent-kpi, var(--accent));
+  }
+  .kpi-label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--text2); margin-bottom: 8px; }
+  .kpi-value { font-size: 32px; font-weight: 700; color: var(--accent-kpi, var(--accent)); line-height: 1; }
+  .kpi-unit { font-size: 13px; color: var(--text2); margin-top: 4px; }
+  .kpi-delta { font-size: 11px; margin-top: 6px; font-family: 'Share Tech Mono', monospace; }
+
+  /* CHARTS ROW */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .charts-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border); padding: 20px;
+  }
+  .chart-card.full { grid-column: 1 / -1; }
+  .card-title {
+    font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent);
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .card-title::before { content:''; width:3px; height:14px; background: var(--accent); }
+  canvas { max-height: 280px; }
+
+  /* TABLE */
+  .table-card { background: var(--surface); border: 1px solid var(--border); padding: 20px; margin-bottom: 20px; }
+  .table-controls { display: flex; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .search-box {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 14px; font-family: 'Share Tech Mono', monospace; font-size: 12px; flex: 1; min-width: 200px;
+    outline: none;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .filter-select {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 14px; font-family: 'Rajdhani'; font-size: 13px; cursor: pointer; outline: none;
+  }
+  .filter-select:focus { border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    background: var(--bg); color: var(--accent); padding: 10px 12px; text-align: left;
+    font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; border-bottom: 1px solid var(--border);
+    cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  thead th:hover { color: white; }
+  tbody tr { border-bottom: 1px solid rgba(26,46,69,0.5); transition: background .15s; }
+  tbody tr:hover { background: rgba(0,212,255,0.04); }
+  tbody td { padding: 9px 12px; }
+  .badge {
+    display: inline-block; padding: 2px 8px; font-size: 10px; letter-spacing: 1px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+  .badge-m { background: rgba(0,212,255,0.1); color: var(--accent); border: 1px solid rgba(0,212,255,0.3); }
+  .badge-e { background: rgba(57,255,20,0.1); color: var(--accent3); border: 1px solid rgba(57,255,20,0.3); }
+  .bar-mini {
+    height: 4px; background: rgba(0,212,255,0.15); border-radius: 2px; margin-top: 2px; width: 80px;
+  }
+  .bar-mini-fill { height: 100%; border-radius: 2px; background: var(--accent); }
+  .high-consume { color: var(--accent2) !important; }
+  .medium-consume { color: var(--warn) !important; }
+
+  /* COMPARE PANEL */
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .house-card {
+    background: var(--surface); border: 1px solid var(--border); padding: 24px;
+    position: relative; overflow: hidden;
+  }
+  .house-card.casa-b { --hc: var(--accent); }
+  .house-card.casa-c { --hc: var(--accent2); }
+  .house-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background: var(--hc); }
+  .house-card h2 { font-size: 22px; font-weight: 700; color: var(--hc); letter-spacing: 2px; margin-bottom: 16px; }
+  .house-stat { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .house-stat:last-child { border-bottom: none; }
+  .house-stat-label { font-size: 12px; color: var(--text2); letter-spacing: 1px; text-transform: uppercase; }
+  .house-stat-value { font-size: 20px; font-weight: 700; color: var(--hc); font-family: 'Share Tech Mono', monospace; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .charts-row, .charts-row.three, .compare-grid { grid-template-columns: 1fr; }
+    .charts-row .chart-card.full { grid-column: 1; }
+  }
+
+  .tooltip-info { font-size: 11px; color: var(--text2); margin-top: 6px; font-family: 'Share Tech Mono', monospace; }
+  .section-divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+  .rank-num { font-family: 'Share Tech Mono', monospace; color: var(--text2); font-size: 12px; }
+  .progress-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(26,46,69,0.4); }
+  .progress-label { font-size: 13px; flex: 0 0 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .progress-bar { flex: 1; height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; }
+  .progress-fill { height: 100%; border-radius: 3px; }
+  .progress-val { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--text2); flex: 0 0 60px; text-align: right; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="header-title">
+      <div>
+        <div class="subtitle">⚡ Sistema de Auditoría</div>
+        <h1>Proyecto EAU</h1>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div class="date" id="currentDate"></div>
+      <div class="status-badge">ANÁLISIS ACTIVO</div>
+    </div>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('general')">General</div>
+    <div class="tab" onclick="switchTab('casab')">Casa B</div>
+    <div class="tab" onclick="switchTab('casac')">Casa C</div>
+    <div class="tab" onclick="switchTab('comparar')">Comparativa</div>
+    <div class="tab" onclick="switchTab('inventario')">Inventario</div>
+  </div>
+
+  <!-- ===== PANEL GENERAL ===== -->
+  <div class="panel active" id="panel-general">
+    <div class="kpi-row">
+      <div class="kpi" style="--accent-kpi:#00d4ff">
+        <div class="kpi-label">Energía Total Mensual</div>
+        <div class="kpi-value">319.0</div>
+        <div class="kpi-unit">kWh / mes (ambas casas)</div>
+        <div class="kpi-delta" style="color:var(--text2)">B: 161.06 · C: 157.99</div>
+      </div>
+      <div class="kpi" style="--accent-kpi:#ff6b35">
+        <div class="kpi-label">Costo Total Mensual</div>
+        <div class="kpi-value">188.4</div>
+        <div class="kpi-unit">S/ por mes</div>
+        <div class="kpi-delta" style="color:var(--text2)">B: S/ 96.57 · C: S/ 91.85</div>
+      </div>
+      <div class="kpi" style="--accent-kpi:#ffbe00">
+        <div class="kpi-label">Total Equipos</div>
+        <div class="kpi-value">75</div>
+        <div class="kpi-unit">dispositivos inventariados</div>
+        <div class="kpi-delta" style="color:var(--text2)">B: 44 equipos · C: 31 equipos</div>
+      </div>
+      <div class="kpi" style="--accent-kpi:#39ff14">
+        <div class="kpi-label">Tarifa Promedio</div>
+        <div class="kpi-value">0.581</div>
+        <div class="kpi-unit">S/ por kWh</div>
+        <div class="kpi-delta" style="color:var(--text2)">Estimado del proyecto</div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="card-title">Energía mensual por casa (kWh)</div>
+        <canvas id="chartCasasEnergia"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="card-title">Costo mensual por casa (S/)</div>
+        <canvas id="chartCasasCosto"></canvas>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="card-title">Top 10 equipos — Mayor consumo combinado (kWh/mes)</div>
+        <canvas id="chartTop10" style="max-height:320px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="card-title">Distribución por método de medición</div>
+        <canvas id="chartMetodo"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PANEL CASA B ===== -->
+  <div class="panel" id="panel-casab">
+    <div class="kpi-row">
+      <div class="kpi" style="--accent-kpi:#00d4ff">
+        <div class="kpi-label">Energía Mensual</div>
+        <div class="kpi-value">161.1</div>
+        <div class="kpi-unit">kWh / mes</div>
+      </div>
+      <div class="kpi" style="--accent-kpi:#ff6b35">
+        <div class="kpi-label">Costo Mensual</div>
+        <div class="kpi-value">96.57</div>
+        <div class="kpi-unit">S/ / mes</div>
+      </div>
+      <div class="kpi" style="--accent-kpi:#ffbe00">
+        <div class="kpi-label">Equipos</div>
+        <div class="kpi-value">44</div>
+        <div class="kpi-unit">dispositivos</div>
+      </div>
+      <div class="kpi" style="--accent-kpi:#39ff14">
+        <div class="kpi-label">Ambientes</div>
+        <div class="kpi-value">11</div>
+        <div class="kpi-unit">espacios auditados</div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="card-title">Energía mensual por ambiente — Casa B (kWh)</div>
+        <canvas id="chartBambiente" style="max-height:300px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="card-title">% Participación en consumo — Casa B</div>
+        <canvas id="chartBpie"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:20px">
+      <div class="card-title">Ranking de consumo — Equipos Casa B</div>
+      <div id="rankingB"></div>
+    </div>
+  </div>
+
+  <!-- ===== PANEL CASA C ===== -->
+  <div class="panel" id="panel-casac">
+    <div class="kpi-row">
+      <div class="kpi" style="--accent-kpi:#ff6b35">
+        <div class="kpi-label">Energía Mensual</div>
+        <div class="kpi-value">158.0</div>
+        <div class="kpi-unit">kWh / mes</div>
+      </div>
+      <div class="kpi" style="--accent-kpi:#00d4ff">
+        <div class="kpi-label">Costo Mensual</div>
+        <div class="kpi-value">91.85</div>
+        <div class="kpi-unit">S/ / mes</div>
+      </div>
+      <div class="kpi" style="--accent-kpi:#ffbe00">
+        <div class="kpi-label">Equipos</div>
+        <div class="kpi-value">31</div>
+        <div class="kpi-unit">dispositivos</div>
+      </div>
+      <div class="kpi" style="--accent-kpi:#39ff14">
+        <div class="kpi-label">Recibo Real</div>
+        <div class="kpi-value">159.6</div>
+        <div class="kpi-unit">kWh (recibo) vs 158.0 medido</div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="card-title">Energía mensual por ambiente — Casa C (kWh)</div>
+        <canvas id="chartCambiente" style="max-height:300px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="card-title">% Participación en consumo — Casa C</div>
+        <canvas id="chartCpie"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:20px">
+      <div class="card-title">Ranking de consumo — Equipos Casa C</div>
+      <div id="rankingC"></div>
+    </div>
+  </div>
+
+  <!-- ===== PANEL COMPARATIVA ===== -->
+  <div class="panel" id="panel-comparar">
+    <div class="compare-grid">
+      <div class="house-card casa-b">
+        <h2>⚡ CASA B</h2>
+        <div class="house-stat"><span class="house-stat-label">Energía Mensual</span><span class="house-stat-value">161.06 kWh</span></div>
+        <div class="house-stat"><span class="house-stat-label">Costo Mensual</span><span class="house-stat-value">S/ 96.57</span></div>
+        <div class="house-stat"><span class="house-stat-label">Nº Equipos</span><span class="house-stat-value">44</span></div>
+        <div class="house-stat"><span class="house-stat-label">Mayor consumidor</span><span class="house-stat-value">Refrigeradora</span></div>
+        <div class="house-stat"><span class="house-stat-label">Consumo mayor equipo</span><span class="house-stat-value">62.87 kWh</span></div>
+        <div class="house-stat"><span class="house-stat-label">% del mayor equipo</span><span class="house-stat-value">39.03%</span></div>
+      </div>
+      <div class="house-card casa-c">
+        <h2>🏠 CASA C</h2>
+        <div class="house-stat"><span class="house-stat-label">Energía Mensual</span><span class="house-stat-value">157.99 kWh</span></div>
+        <div class="house-stat"><span class="house-stat-label">Costo Mensual</span><span class="house-stat-value">S/ 91.85</span></div>
+        <div class="house-stat"><span class="house-stat-label">Nº Equipos</span><span class="house-stat-value">31</span></div>
+        <div class="house-stat"><span class="house-stat-label">Mayor consumidor</span><span class="house-stat-value">Laptop HP Omen</span></div>
+        <div class="house-stat"><span class="house-stat-label">Consumo mayor equipo</span><span class="house-stat-value">29.66 kWh</span></div>
+        <div class="house-stat"><span class="house-stat-label">Recibo vs Medido</span><span class="house-stat-value">+1.01%</span></div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="card-title">Comparativa energía por categoría de ambiente</div>
+        <canvas id="chartCompareAmb" style="max-height:300px"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="card-title">Distribución potencia nominal vs medida — promedio</div>
+        <canvas id="chartPotencia"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PANEL INVENTARIO ===== -->
+  <div class="panel" id="panel-inventario">
+    <div class="table-card">
+      <div class="card-title">Inventario completo de equipos</div>
+      <div class="table-controls">
+        <input class="search-box" id="searchInput" placeholder="🔍  Buscar equipo, ambiente..." oninput="filterTable()">
+        <select class="filter-select" id="filterCasa" onchange="filterTable()">
+          <option value="">Todas las casas</option>
+          <option value="CASA B">Casa B</option>
+          <option value="CASA C">Casa C</option>
+        </select>
+        <select class="filter-select" id="filterAmbiente" onchange="filterTable()">
+          <option value="">Todos los ambientes</option>
+        </select>
+        <select class="filter-select" id="filterMetodo" onchange="filterTable()">
+          <option value="">Todos los métodos</option>
+          <option value="M">Medido (M)</option>
+          <option value="E">Estimado (E)</option>
+        </select>
+        <select class="filter-select" id="sortBy" onchange="filterTable()">
+          <option value="energia">Ordenar: Energía ↓</option>
+          <option value="costo">Ordenar: Costo ↓</option>
+          <option value="potencia">Ordenar: Potencia ↓</option>
+          <option value="nombre">Ordenar: Nombre A-Z</option>
+        </select>
+      </div>
+      <div style="overflow-x:auto">
+        <table id="mainTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Casa</th>
+              <th>Ambiente</th>
+              <th>Equipo</th>
+              <th>Cant.</th>
+              <th>Pot. Nominal (W)</th>
+              <th>Pot. Medida (W)</th>
+              <th>Uso (h/día)</th>
+              <th>Frec. (d/sem)</th>
+              <th>Energía/día (kWh)</th>
+              <th>Energía/mes (kWh)</th>
+              <th>% Partic.</th>
+              <th>Costo/mes (S/)</th>
+              <th>Método</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:10px; font-family:'Share Tech Mono',monospace; font-size:11px; color:var(--text2)">
+        Mostrando <span id="rowCount">0</span> equipos
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const dataCasaB = [
+  {n:1,ambiente:"Escalera",equipo:"Foco entrada 1",qty:1,potNom:9,potMed:8.982,tMed:0.167,kWhMed:0.0015,tUso:0.167,freq:7,energDia:0.001503,energMes:0.04509,pct:0.027996,costo:0.027036,metodo:"E"},
+  {n:2,ambiente:"Escalera",equipo:"Foco entrada 2",qty:1,potNom:9,potMed:8.982,tMed:0.167,kWhMed:0.0015,tUso:0.167,freq:7,energDia:0.001503,energMes:0.04509,pct:0.027996,costo:0.027036,metodo:"E"},
+  {n:3,ambiente:"Escalera",equipo:"Foco entrada 3",qty:1,potNom:9,potMed:8.982,tMed:0.167,kWhMed:0.0015,tUso:0.167,freq:7,energDia:0.001503,energMes:0.04509,pct:0.027996,costo:0.027036,metodo:"E"},
+  {n:4,ambiente:"Sala de espera",equipo:"Foco sala de espera",qty:1,potNom:6,potMed:5.689,tMed:0.167,kWhMed:0.00095,tUso:1,freq:5,energDia:0.004063,energMes:0.121899,pct:0.075685,costo:0.073091,metodo:"M"},
+  {n:5,ambiente:"Consultorio",equipo:"Ventilador Wurden",qty:1,potNom:100,potMed:111.212,tMed:0.33,kWhMed:0.0367,tUso:2,freq:1,energDia:0.031775,energMes:0.953247,pct:0.591855,costo:0.571567,metodo:"M"},
+  {n:6,ambiente:"Consultorio",equipo:"Laptop Toshiba",qty:1,potNom:65,potMed:16.87,tMed:1,kWhMed:0.01687,tUso:4,freq:6,energDia:0.05784,energMes:1.7352,pct:1.077357,costo:1.040426,metodo:"M"},
+  {n:7,ambiente:"Consultorio",equipo:"Impresora Epson",qty:1,potNom:12,potMed:5.181,tMed:0.083,kWhMed:0.00043,tUso:0.167,freq:7,energDia:0.000865,energMes:0.025955,pct:0.016115,costo:0.015563,metodo:"M"},
+  {n:8,ambiente:"Consultorio",equipo:"Foco consultorio",qty:1,potNom:20,potMed:19.76,tMed:0.167,kWhMed:0.0033,tUso:8,freq:7,energDia:0.158084,energMes:4.742515,pct:2.944549,costo:2.843612,metodo:"M"},
+  {n:9,ambiente:"Sala",equipo:"Televisor LG",qty:1,potNom:70,potMed:83.2,tMed:1,kWhMed:0.0832,tUso:8,freq:7,energDia:0.6656,energMes:19.968,pct:12.3978,costo:11.972813,metodo:"M"},
+  {n:10,ambiente:"Sala",equipo:"Ventilador MIRAY",qty:1,potNom:67,potMed:50.606,tMed:0.33,kWhMed:0.0167,tUso:3,freq:3,energDia:0.065065,energMes:1.951948,pct:1.211932,costo:1.170388,metodo:"M"},
+  {n:11,ambiente:"Sala",equipo:"Foco sala",qty:1,potNom:16,potMed:16.228,tMed:0.167,kWhMed:0.00271,tUso:9,freq:7,energDia:0.146048,energMes:4.381437,pct:2.720362,costo:2.62711,metodo:"M"},
+  {n:12,ambiente:"Cuarto 1",equipo:"Celular Antonio",qty:1,potNom:35,potMed:8.867,tMed:1.5,kWhMed:0.0133,tUso:2,freq:7,energDia:0.017733,energMes:0.532,pct:0.33031,costo:0.318987,metodo:"M"},
+  {n:13,ambiente:"Cuarto 1",equipo:"Tablet XIAOMI",qty:1,potNom:33,potMed:17.533,tMed:1.5,kWhMed:0.0263,tUso:2,freq:7,energDia:0.035067,energMes:1.052,pct:0.653169,costo:0.630779,metodo:"M"},
+  {n:14,ambiente:"Cuarto 1",equipo:"MacBook",qty:1,potNom:30,potMed:29.44,tMed:2.5,kWhMed:0.0736,tUso:6,freq:7,energDia:0.17664,energMes:5.2992,pct:3.290185,costo:3.1774,metodo:"M"},
+  {n:15,ambiente:"Cuarto 1",equipo:"Proyector",qty:1,potNom:65,potMed:40.34,tMed:2,kWhMed:0.08068,tUso:2,freq:4,energDia:0.046103,energMes:1.383086,pct:0.858735,costo:0.829298,metodo:"M"},
+  {n:16,ambiente:"Cuarto 1",equipo:"Parlante Alexa",qty:1,potNom:15,potMed:1.236,tMed:24,kWhMed:0.02967,tUso:24,freq:7,energDia:0.02967,energMes:0.8901,pct:0.552648,costo:0.533704,metodo:"M"},
+  {n:17,ambiente:"Cuarto 1",equipo:"Foco cuarto 1",qty:1,potNom:8.3,potMed:6.467,tMed:0.167,kWhMed:0.00108,tUso:2,freq:7,energDia:0.012934,energMes:0.388024,pct:0.240918,costo:0.232659,metodo:"M"},
+  {n:18,ambiente:"Baño 1",equipo:"Foco baño 1",qty:1,potNom:3,potMed:3.593,tMed:0.167,kWhMed:0.0006,tUso:0.5,freq:7,energDia:0.001796,energMes:0.053892,pct:0.033461,costo:0.032314,metodo:"M"},
+  {n:19,ambiente:"Cuarto 2",equipo:"Celular Luz",qty:1,potNom:30,potMed:10.4,tMed:1.5,kWhMed:0.0156,tUso:2,freq:7,energDia:0.0208,energMes:0.624,pct:0.387431,costo:0.37415,metodo:"M"},
+  {n:20,ambiente:"Cuarto 2",equipo:"Celular Angela",qty:1,potNom:30,potMed:9.533,tMed:1.5,kWhMed:0.0143,tUso:2,freq:7,energDia:0.019067,energMes:0.572,pct:0.355145,costo:0.342971,metodo:"M"},
+  {n:21,ambiente:"Cuarto 2",equipo:"Laptop Lenovo",qty:1,potNom:20,potMed:12.29,tMed:2,kWhMed:0.02458,tUso:4,freq:6,energDia:0.042137,energMes:1.264114,pct:0.784868,costo:0.757963,metodo:"M"},
+  {n:22,ambiente:"Cuarto 2",equipo:"Foco cuarto 2",qty:1,potNom:6,potMed:5.689,tMed:0.167,kWhMed:0.00095,tUso:7,freq:7,energDia:0.03982,energMes:1.194611,pct:0.741714,costo:0.716289,metodo:"M"},
+  {n:23,ambiente:"Baño 2",equipo:"Foco baño 2",qty:1,potNom:3,potMed:3.593,tMed:0.167,kWhMed:0.0006,tUso:0.5,freq:7,energDia:0.001796,energMes:0.053892,pct:0.033461,costo:0.032314,metodo:"M"},
+  {n:24,ambiente:"Cuarto 3",equipo:"Foco cuarto 3",qty:1,potNom:6,potMed:5.689,tMed:0.167,kWhMed:0.00095,tUso:4,freq:7,energDia:0.022754,energMes:0.682635,pct:0.423837,costo:0.409308,metodo:"M"},
+  {n:25,ambiente:"Baño 3",equipo:"Foco baño 3",qty:1,potNom:3,potMed:3.593,tMed:0.167,kWhMed:0.0006,tUso:0.5,freq:7,energDia:0.001796,energMes:0.053892,pct:0.033461,costo:0.032314,metodo:"M"},
+  {n:26,ambiente:"Baño 3",equipo:"Rapiducha",qty:1,potNom:1200,potMed:1171.257,tMed:0.167,kWhMed:0.1956,tUso:0.25,freq:7,energDia:0.292814,energMes:8.784431,pct:5.454108,costo:5.267145,metodo:"M"},
+  {n:27,ambiente:"Cuarto 4",equipo:"Celular Geni",qty:1,potNom:30,potMed:10.333,tMed:1.5,kWhMed:0.0155,tUso:2,freq:7,energDia:0.020667,energMes:0.62,pct:0.384948,costo:0.371752,metodo:"M"},
+  {n:28,ambiente:"Cuarto 4",equipo:"Celular Rodrigo",qty:1,potNom:30,potMed:9.933,tMed:1.5,kWhMed:0.0149,tUso:2,freq:7,energDia:0.019867,energMes:0.596,pct:0.370047,costo:0.357362,metodo:"M"},
+  {n:29,ambiente:"Cuarto 4",equipo:"Televisor JWC",qty:1,potNom:66,potMed:47.97,tMed:1,kWhMed:0.04797,tUso:8,freq:7,energDia:0.38376,energMes:11.5128,pct:7.148107,costo:6.903075,metodo:"M"},
+  {n:30,ambiente:"Cuarto 4",equipo:"Foco cuarto 4",qty:1,potNom:6,potMed:5.689,tMed:0.167,kWhMed:0.00095,tUso:8,freq:7,energDia:0.045509,energMes:1.365269,pct:0.847673,costo:0.818616,metodo:"M"},
+  {n:31,ambiente:"Baño 4",equipo:"Foco baño 4",qty:1,potNom:3,potMed:3.593,tMed:0.167,kWhMed:0.0006,tUso:0.333,freq:7,energDia:0.001196,energMes:0.035892,pct:0.022285,costo:0.021521,metodo:"M"},
+  {n:32,ambiente:"Pasaje",equipo:"Foco pasaje",qty:1,potNom:3,potMed:3.593,tMed:0.167,kWhMed:0.0006,tUso:6,freq:7,energDia:0.021557,energMes:0.646707,pct:0.401529,costo:0.387765,metodo:"M"},
+  {n:33,ambiente:"Pasaje",equipo:"Plancha IMACO",qty:1,potNom:1600,potMed:467.952,tMed:0.083,kWhMed:0.03884,tUso:0.083,freq:5,energDia:0.027743,energMes:0.832286,pct:0.516752,costo:0.499039,metodo:"M"},
+  {n:34,ambiente:"Cocina",equipo:"Arrocera THOMAS",qty:1,potNom:1000,potMed:390.39,tMed:0.667,kWhMed:0.26039,tUso:0.5,freq:7,energDia:0.195195,energMes:5.855847,pct:3.635798,costo:3.511166,metodo:"M"},
+  {n:35,ambiente:"Cocina",equipo:"Waflera RECCO",qty:1,potNom:1000,potMed:321.928,tMed:0.083,kWhMed:0.02672,tUso:0.25,freq:4,energDia:0.04599,energMes:1.37969,pct:0.856627,costo:0.827262,metodo:"M"},
+  {n:36,ambiente:"Cocina",equipo:"Plancha Holstein",qty:1,potNom:1000,potMed:193.832,tMed:0.167,kWhMed:0.03237,tUso:0.083,freq:3,energDia:0.006895,energMes:0.206847,pct:0.128428,costo:0.124025,metodo:"M"},
+  {n:37,ambiente:"Cocina",equipo:"Licuadora IMACO",qty:1,potNom:1000,potMed:679.518,tMed:0.083,kWhMed:0.0564,tUso:0.167,freq:6,energDia:0.097268,energMes:2.918045,pct:1.811766,costo:1.74966,metodo:"M"},
+  {n:38,ambiente:"Cocina",equipo:"Freidora de aire IMACO",qty:1,potNom:1400,potMed:412.485,tMed:0.33,kWhMed:0.13612,tUso:0.4167,freq:4,energDia:0.098219,energMes:2.946556,pct:1.829468,costo:1.766755,metodo:"M"},
+  {n:40,ambiente:"Cocina",equipo:"Microondas ELECTROLUX",qty:1,potNom:700,potMed:1013.03,tMed:0.033,kWhMed:0.03343,tUso:0.033,freq:7,energDia:0.03343,energMes:1.0029,pct:0.622684,costo:0.601339,metodo:"M"},
+  {n:41,ambiente:"Cocina",equipo:"Refrigeradora DAEVOO",qty:1,potNom:150,potMed:87.313,tMed:24,kWhMed:2.09551,tUso:24,freq:7,energDia:2.09551,energMes:62.8653,pct:39.032022,costo:37.694034,metodo:"M"},
+  {n:42,ambiente:"Cocina",equipo:"Teléfono y Router Claro",qty:1,potNom:12,potMed:12.786,tMed:24,kWhMed:0.30686,tUso:24,freq:7,energDia:0.30686,energMes:9.2058,pct:5.715729,costo:5.519798,metodo:"M"},
+  {n:43,ambiente:"Cocina",equipo:"Foco cocina 1",qty:1,potNom:6,potMed:5.689,tMed:0.167,kWhMed:0.00095,tUso:8,freq:7,energDia:0.045509,energMes:1.365269,pct:0.847673,costo:0.818616,metodo:"M"},
+  {n:44,ambiente:"Cocina",equipo:"Foco cocina 2",qty:1,potNom:3,potMed:3.593,tMed:0.167,kWhMed:0.0006,tUso:8,freq:7,energDia:0.028743,energMes:0.862275,pct:0.535373,costo:0.51702,metodo:"M"},
+];
+
+const dataCasaC = [
+  {n:1,ambiente:"Cuarto 1",equipo:"Celular Samsung s10+",qty:1,potNom:15,potMed:4.473,tMed:1.5,kWhMed:0.00671,tUso:2,freq:7,energDia:0.008947,energMes:0.2684,pct:0.001699,costo:0.156048,metodo:"M"},
+  {n:2,ambiente:"Cuarto 1",equipo:"Celular Samsung s20FE",qty:1,potNom:25,potMed:5.373,tMed:1.5,kWhMed:0.00806,tUso:2,freq:7,energDia:0.010747,energMes:0.3224,pct:0.002041,costo:0.187443,metodo:"M"},
+  {n:3,ambiente:"Cuarto 1",equipo:"Impresora L475",qty:1,potNom:11,potMed:4.92,tMed:0.083,kWhMed:0.00041,tUso:0.167,freq:7,energDia:0.00082,energMes:0.0246,pct:0.000156,costo:0.014302,metodo:"M"},
+  {n:4,ambiente:"Cuarto 1",equipo:"Televisor LG UM7100",qty:1,potNom:120,potMed:44.49,tMed:1,kWhMed:0.04449,tUso:3,freq:7,energDia:0.13347,energMes:4.0041,pct:0.025345,costo:2.327984,metodo:"M"},
+  {n:5,ambiente:"Cuarto 1",equipo:"Foco pequeño",qty:2,potNom:20,potMed:7.08,tMed:0.167,kWhMed:0.00118,tUso:0.25,freq:7,energDia:0.00354,energMes:0.1062,pct:0.000672,costo:0.061745,metodo:"M"},
+  {n:6,ambiente:"Cuarto 1",equipo:"Foco grande",qty:1,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:0.25,freq:7,energDia:0.0045,energMes:0.135,pct:0.000855,costo:0.078489,metodo:"M"},
+  {n:7,ambiente:"Cuarto 2",equipo:"Laptop HP Omen 16",qty:1,potNom:180,potMed:192.27,tMed:1,kWhMed:0.19227,tUso:12,freq:3,energDia:0.988817,energMes:29.664514,pct:0.187768,costo:17.246949,metodo:"M"},
+  {n:8,ambiente:"Cuarto 2",equipo:"Laptop Lenovo IdeaPad Gaming",qty:1,potNom:135,potMed:17.01,tMed:1,kWhMed:0.01701,tUso:8,freq:6,energDia:0.11664,energMes:3.4992,pct:0.022149,costo:2.034435,metodo:"M"},
+  {n:9,ambiente:"Cuarto 2",equipo:"Celular Samsung A56",qty:1,potNom:25,potMed:14.473,tMed:1.5,kWhMed:0.02171,tUso:2,freq:7,energDia:0.028947,energMes:0.8684,pct:0.005497,costo:0.504888,metodo:"M"},
+  {n:10,ambiente:"Cuarto 2",equipo:"Foco grande",qty:1,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:0.333,freq:7,energDia:0.006,energMes:0.18,pct:0.001139,costo:0.104652,metodo:"M"},
+  {n:11,ambiente:"Cuarto 2",equipo:"Foco pequeño",qty:1,potNom:20,potMed:7.08,tMed:0.167,kWhMed:0.00118,tUso:12,freq:7,energDia:0.08496,energMes:2.5488,pct:0.016133,costo:1.481872,metodo:"M"},
+  {n:12,ambiente:"Cocina",equipo:"Microondas",qty:1,potNom:1200,potMed:1519.2,tMed:0.033,kWhMed:0.05064,tUso:0.033,freq:5,energDia:0.036171,energMes:1.085143,pct:0.006869,costo:0.630902,metodo:"M"},
+  {n:13,ambiente:"Cocina",equipo:"Refrigeradora",qty:1,potNom:49,potMed:30.863,tMed:24,kWhMed:0.74071,tUso:24,freq:7,energDia:0.74071,energMes:22.2213,pct:0.140654,costo:12.919464,metodo:"M"},
+  {n:14,ambiente:"Cocina",equipo:"Licuadora Oster",qty:1,potNom:600,potMed:468.8,tMed:0.05,kWhMed:0.02344,tUso:0.083,freq:7,energDia:0.039067,energMes:1.172,pct:0.007418,costo:0.681401,metodo:"M"},
+  {n:15,ambiente:"Cocina",equipo:"Router",qty:1,potNom:15,potMed:4.38,tMed:24,kWhMed:0.10512,tUso:24,freq:7,energDia:0.10512,energMes:3.1536,pct:0.019961,costo:1.833503,metodo:"M"},
+  {n:16,ambiente:"Cocina",equipo:"Foco Grande",qty:2,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:5,freq:7,energDia:0.18,energMes:5.4,pct:0.03418,costo:3.13956,metodo:"M"},
+  {n:17,ambiente:"Cocina",equipo:"Arrocera",qty:1,potNom:900,potMed:826.5,tMed:0.667,kWhMed:0.551,tUso:0.667,freq:6,energDia:0.472286,energMes:14.168571,pct:0.089683,costo:8.237607,metodo:"M"},
+  {n:18,ambiente:"Lavanderia",equipo:"Lavadora",qty:1,potNom:415,potMed:255.011,tMed:2.833,kWhMed:0.72253,tUso:4,freq:3,energDia:0.437161,energMes:13.11483,pct:0.083013,costo:7.624962,metodo:"M"},
+  {n:19,ambiente:"Lavanderia",equipo:"Foco grande",qty:2,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:4,freq:3,energDia:0.061714,energMes:1.851429,pct:0.011719,costo:1.076421,metodo:"M"},
+  {n:20,ambiente:"Sala",equipo:"Foco pequeño",qty:1,potNom:20,potMed:7.08,tMed:0.167,kWhMed:0.00118,tUso:3,freq:5,energDia:0.015171,energMes:0.455143,pct:0.002881,costo:0.26462,metodo:"M"},
+  {n:21,ambiente:"Sala",equipo:"Foco grande",qty:4,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:8,freq:7,energDia:0.576,energMes:17.28,pct:0.109377,costo:10.046592,metodo:"M"},
+  {n:22,ambiente:"Sala",equipo:"Televisor LG UF8500",qty:1,potNom:100,potMed:107.19,tMed:1,kWhMed:0.10719,tUso:10,freq:7,energDia:1.0719,energMes:32.157,pct:0.203544,costo:18.69608,metodo:"M"},
+  {n:23,ambiente:"Sala",equipo:"Máquina de coser Brothers",qty:1,potNom:30,potMed:19.063,tMed:0.583,kWhMed:0.01112,tUso:3,freq:5,energDia:0.040849,energMes:1.225469,pct:0.007757,costo:0.712488,metodo:"M"},
+  {n:24,ambiente:"Sala",equipo:"Laptop Lenovo V5 G4",qty:1,potNom:50,potMed:36.02,tMed:1,kWhMed:0.03602,tUso:2,freq:7,energDia:0.07204,energMes:2.1612,pct:0.01368,costo:1.256522,metodo:"M"},
+  {n:25,ambiente:"Pasadizo primer piso",equipo:"Foco grande",qty:1,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:0.167,freq:7,energDia:0.003,energMes:0.09,pct:0.00057,costo:0.052326,metodo:"M"},
+  {n:26,ambiente:"Escalera",equipo:"Foco grande",qty:2,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:0.083,freq:7,energDia:0.003,energMes:0.09,pct:0.00057,costo:0.052326,metodo:"M"},
+  {n:27,ambiente:"Garaje",equipo:"Foco grande",qty:2,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:0.167,freq:7,energDia:0.006,energMes:0.18,pct:0.001139,costo:0.104652,metodo:"M"},
+  {n:28,ambiente:"Pasadizo segundo piso",equipo:"Foco grande",qty:2,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:0.017,freq:7,energDia:0.0006,energMes:0.018,pct:0.000114,costo:0.010465,metodo:"M"},
+  {n:29,ambiente:"Baño cuarto 1",equipo:"Foco grande",qty:1,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:0.333,freq:7,energDia:0.006,energMes:0.18,pct:0.001139,costo:0.104652,metodo:"M"},
+  {n:30,ambiente:"Baño de la sala",equipo:"Foco grande",qty:1,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:0.333,freq:7,energDia:0.006,energMes:0.18,pct:0.001139,costo:0.104652,metodo:"M"},
+  {n:31,ambiente:"Baño cuarto 2",equipo:"Foco grande",qty:1,potNom:50,potMed:18,tMed:0.167,kWhMed:0.003,tUso:0.333,freq:7,energDia:0.006,energMes:0.18,pct:0.001139,costo:0.104652,metodo:"M"},
+];
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function groupByAmbiente(data) {
+  const groups = {};
+  data.forEach(d => {
+    if (!groups[d.ambiente]) groups[d.ambiente] = 0;
+    groups[d.ambiente] += d.energMes;
+  });
+  return groups;
+}
+
+const COLORS_COOL = ['#00d4ff','#0099cc','#007aad','#004f7c','#00bcd4','#26c6da','#4dd0e1','#80deea','#b2ebf2','#e0f7fa','#006064'];
+const COLORS_WARM = ['#ff6b35','#ff8c42','#ff9f1c','#ffbf00','#ffce00','#ffd600','#ffe57f','#fff176','#fff9c4','#fffde7'];
+
+Chart.defaults.color = '#6a8fa8';
+Chart.defaults.borderColor = '#1a2e45';
+Chart.defaults.font.family = 'Rajdhani';
+
+function makeChart(id, config) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  return new Chart(el, config);
+}
+
+// ============================================================
+// CHARTS — GENERAL
+// ============================================================
+makeChart('chartCasasEnergia', {
+  type: 'bar',
+  data: {
+    labels: ['Casa B', 'Casa C'],
+    datasets: [{
+      label: 'Energía mensual (kWh)',
+      data: [161.06, 157.99],
+      backgroundColor: ['rgba(0,212,255,0.7)', 'rgba(255,107,53,0.7)'],
+      borderColor: ['#00d4ff', '#ff6b35'],
+      borderWidth: 2,
+    }]
+  },
+  options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#1a2e45' } }, x: { grid: { display: false } } } }
+});
+
+makeChart('chartCasasCosto', {
+  type: 'bar',
+  data: {
+    labels: ['Casa B', 'Casa C'],
+    datasets: [{
+      label: 'Costo mensual (S/)',
+      data: [96.57, 91.85],
+      backgroundColor: ['rgba(255,190,0,0.7)', 'rgba(57,255,20,0.7)'],
+      borderColor: ['#ffbe00', '#39ff14'],
+      borderWidth: 2,
+    }]
+  },
+  options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#1a2e45' } }, x: { grid: { display: false } } } }
+});
+
+// Top 10 combined
+const allData = [...dataCasaB.map(d=>({...d, casa:'B'})), ...dataCasaC.map(d=>({...d, casa:'C'}))];
+const sorted = [...allData].sort((a,b)=>b.energMes-a.energMes).slice(0,10);
+makeChart('chartTop10', {
+  type: 'bar',
+  data: {
+    labels: sorted.map(d=>`${d.equipo} (${d.casa})`),
+    datasets: [{
+      label: 'kWh/mes',
+      data: sorted.map(d=>d.energMes.toFixed(2)),
+      backgroundColor: sorted.map(d => d.casa==='B' ? 'rgba(0,212,255,0.7)' : 'rgba(255,107,53,0.7)'),
+      borderColor: sorted.map(d => d.casa==='B' ? '#00d4ff' : '#ff6b35'),
+      borderWidth: 2,
+    }]
+  },
+  options: {
+    indexAxis: 'y', responsive: true,
+    plugins: { legend: { display: false } },
+    scales: { x: { beginAtZero: true, grid: { color: '#1a2e45' } }, y: { grid: { display: false }, ticks: { font: { size: 11 } } } }
+  }
+});
+
+const mB = dataCasaB.filter(d=>d.metodo==='M').length;
+const eB = dataCasaB.filter(d=>d.metodo==='E').length;
+const mC = dataCasaC.filter(d=>d.metodo==='M').length;
+makeChart('chartMetodo', {
+  type: 'doughnut',
+  data: {
+    labels: ['Medido Casa B', 'Estimado Casa B', 'Medido Casa C'],
+    datasets: [{
+      data: [mB, eB, mC],
+      backgroundColor: ['rgba(0,212,255,0.7)', 'rgba(57,255,20,0.7)', 'rgba(255,107,53,0.7)'],
+      borderColor: ['#00d4ff', '#39ff14', '#ff6b35'],
+      borderWidth: 2,
+    }]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } }
+});
+
+// ============================================================
+// CHARTS — CASA B
+// ============================================================
+const grpB = groupByAmbiente(dataCasaB);
+makeChart('chartBambiente', {
+  type: 'bar',
+  data: {
+    labels: Object.keys(grpB),
+    datasets: [{
+      label: 'kWh/mes',
+      data: Object.values(grpB).map(v=>v.toFixed(3)),
+      backgroundColor: 'rgba(0,212,255,0.6)',
+      borderColor: '#00d4ff',
+      borderWidth: 2,
+    }]
+  },
+  options: {
+    indexAxis: 'y', responsive: true,
+    plugins: { legend: { display: false } },
+    scales: { x: { beginAtZero: true, grid: { color: '#1a2e45' } }, y: { grid: { display: false }, ticks: { font: { size: 11 } } } }
+  }
+});
+
+const topAmbB = Object.entries(grpB).sort((a,b)=>b[1]-a[1]).slice(0,7);
+makeChart('chartBpie', {
+  type: 'pie',
+  data: {
+    labels: topAmbB.map(e=>e[0]),
+    datasets: [{ data: topAmbB.map(e=>e[1].toFixed(2)), backgroundColor: COLORS_COOL, borderColor: '#0d1623', borderWidth: 2 }]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } } } }
+});
+
+// Ranking B
+function buildRanking(data, containerId, color) {
+  const sorted = [...data].sort((a,b)=>b.energMes-a.energMes);
+  const max = sorted[0].energMes;
+  const container = document.getElementById(containerId);
+  container.innerHTML = sorted.map((d,i)=>`
+    <div class="progress-row">
+      <span class="rank-num" style="flex:0 0 24px">${i+1}</span>
+      <span class="progress-label" title="${d.equipo}">${d.equipo}</span>
+      <span style="font-size:11px;color:var(--text2);flex:0 0 80px">${d.ambiente}</span>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${(d.energMes/max*100).toFixed(1)}%;background:${color}"></div>
+      </div>
+      <span class="progress-val">${d.energMes.toFixed(2)} kWh</span>
+    </div>
+  `).join('');
+}
+buildRanking(dataCasaB, 'rankingB', '#00d4ff');
+
+// ============================================================
+// CHARTS — CASA C
+// ============================================================
+const grpC = groupByAmbiente(dataCasaC);
+makeChart('chartCambiente', {
+  type: 'bar',
+  data: {
+    labels: Object.keys(grpC),
+    datasets: [{
+      label: 'kWh/mes',
+      data: Object.values(grpC).map(v=>v.toFixed(3)),
+      backgroundColor: 'rgba(255,107,53,0.6)',
+      borderColor: '#ff6b35',
+      borderWidth: 2,
+    }]
+  },
+  options: {
+    indexAxis: 'y', responsive: true,
+    plugins: { legend: { display: false } },
+    scales: { x: { beginAtZero: true, grid: { color: '#1a2e45' } }, y: { grid: { display: false }, ticks: { font: { size: 11 } } } }
+  }
+});
+
+const topAmbC = Object.entries(grpC).sort((a,b)=>b[1]-a[1]).slice(0,7);
+makeChart('chartCpie', {
+  type: 'pie',
+  data: {
+    labels: topAmbC.map(e=>e[0]),
+    datasets: [{ data: topAmbC.map(e=>e[1].toFixed(2)), backgroundColor: COLORS_WARM, borderColor: '#0d1623', borderWidth: 2 }]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } } } }
+});
+buildRanking(dataCasaC, 'rankingC', '#ff6b35');
+
+// ============================================================
+// CHARTS — COMPARATIVA
+// ============================================================
+const ambCommonCats = ['Cocina','Cuarto 1','Cuarto 2','Sala','Baño','Escalera','Pasaje'];
+function sumCat(data, cat) {
+  return data.filter(d => d.ambiente.toLowerCase().includes(cat.toLowerCase())).reduce((s,d)=>s+d.energMes,0);
+}
+const labCats = ['Cocina','Cuartos','Sala','Baño/Ducha','Circulación'];
+const dataB_cats = [
+  sumCat(dataCasaB,'Cocina'),
+  dataCasaB.filter(d=>d.ambiente.startsWith('Cuarto')).reduce((s,d)=>s+d.energMes,0),
+  sumCat(dataCasaB,'Sala'),
+  dataCasaB.filter(d=>d.ambiente.startsWith('Baño')).reduce((s,d)=>s+d.energMes,0),
+  dataCasaB.filter(d=>['Escalera','Pasaje'].includes(d.ambiente)).reduce((s,d)=>s+d.energMes,0),
+];
+const dataC_cats = [
+  sumCat(dataCasaC,'Cocina'),
+  dataCasaC.filter(d=>d.ambiente.startsWith('Cuarto')).reduce((s,d)=>s+d.energMes,0),
+  sumCat(dataCasaC,'Sala'),
+  dataCasaC.filter(d=>d.ambiente.startsWith('Baño')).reduce((s,d)=>s+d.energMes,0),
+  dataCasaC.filter(d=>['Escalera','Pasadizo','Garaje'].includes(d.ambiente)).reduce((s,d)=>s+d.energMes,0),
+];
+makeChart('chartCompareAmb', {
+  type: 'bar',
+  data: {
+    labels: labCats,
+    datasets: [
+      { label: 'Casa B', data: dataB_cats.map(v=>v.toFixed(2)), backgroundColor: 'rgba(0,212,255,0.65)', borderColor: '#00d4ff', borderWidth: 2 },
+      { label: 'Casa C', data: dataC_cats.map(v=>v.toFixed(2)), backgroundColor: 'rgba(255,107,53,0.65)', borderColor: '#ff6b35', borderWidth: 2 },
+    ]
+  },
+  options: { responsive: true, plugins: { legend: { labels: { boxWidth: 12 } } }, scales: { y: { beginAtZero: true, grid: { color: '#1a2e45' } }, x: { grid: { display: false } } } }
+});
+
+makeChart('chartPotencia', {
+  type: 'radar',
+  data: {
+    labels: ['Refrigeración','Iluminación','Electrónica','Cocina','Calefacción','Entretenimiento'],
+    datasets: [
+      { label: 'Casa B', data: [62.87, 8.5, 22.5, 14.4, 8.78, 19.97], backgroundColor: 'rgba(0,212,255,0.15)', borderColor: '#00d4ff', pointBackgroundColor: '#00d4ff' },
+      { label: 'Casa C', data: [22.22, 20.5, 36.5, 17.3, 0, 32.16], backgroundColor: 'rgba(255,107,53,0.15)', borderColor: '#ff6b35', pointBackgroundColor: '#ff6b35' },
+    ]
+  },
+  options: { responsive: true, plugins: { legend: { labels: { boxWidth: 12 } } }, scales: { r: { grid: { color: '#1a2e45' }, ticks: { backdropColor: 'transparent', font: { size: 10 } } } } }
+});
+
+// ============================================================
+// INVENTORY TABLE
+// ============================================================
+const allRows = [
+  ...dataCasaB.map(d=>({...d, casa:'CASA B'})),
+  ...dataCasaC.map(d=>({...d, casa:'CASA C'}))
+];
+
+// Populate ambiente filter
+const ambientes = [...new Set(allRows.map(d=>d.ambiente))].sort();
+const sel = document.getElementById('filterAmbiente');
+ambientes.forEach(a => { const o = document.createElement('option'); o.value=a; o.textContent=a; sel.appendChild(o); });
+
+function filterTable() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const casa = document.getElementById('filterCasa').value;
+  const amb = document.getElementById('filterAmbiente').value;
+  const met = document.getElementById('filterMetodo').value;
+  const sort = document.getElementById('sortBy').value;
+
+  let rows = allRows.filter(d => {
+    if (q && !d.equipo.toLowerCase().includes(q) && !d.ambiente.toLowerCase().includes(q)) return false;
+    if (casa && d.casa !== casa) return false;
+    if (amb && d.ambiente !== amb) return false;
+    if (met && d.metodo !== met) return false;
+    return true;
+  });
+
+  if (sort === 'energia') rows.sort((a,b)=>b.energMes-a.energMes);
+  else if (sort === 'costo') rows.sort((a,b)=>b.costo-a.costo);
+  else if (sort === 'potencia') rows.sort((a,b)=>b.potNom-a.potNom);
+  else rows.sort((a,b)=>a.equipo.localeCompare(b.equipo));
+
+  const maxE = Math.max(...rows.map(r=>r.energMes));
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = rows.map((d,i) => {
+    const pctBar = (d.energMes / maxE * 100).toFixed(1);
+    const colorE = d.energMes > 20 ? 'high-consume' : d.energMes > 5 ? 'medium-consume' : '';
+    return `<tr>
+      <td class="rank-num">${i+1}</td>
+      <td><span style="font-size:11px;color:${d.casa==='CASA B'?'var(--accent)':'var(--accent2)'}">${d.casa}</span></td>
+      <td style="color:var(--text2);font-size:12px">${d.ambiente}</td>
+      <td style="font-weight:600">${d.equipo}</td>
+      <td style="text-align:center">${d.qty}</td>
+      <td style="text-align:right">${d.potNom}</td>
+      <td style="text-align:right">${d.potMed.toFixed(1)}</td>
+      <td style="text-align:right">${d.tUso}</td>
+      <td style="text-align:center">${d.freq}</td>
+      <td style="text-align:right">${d.energDia.toFixed(4)}</td>
+      <td style="text-align:right" class="${colorE}">
+        ${d.energMes.toFixed(3)}
+        <div class="bar-mini"><div class="bar-mini-fill" style="width:${pctBar}%;background:${d.casa==='CASA B'?'#00d4ff':'#ff6b35'}"></div></div>
+      </td>
+      <td style="text-align:right">${d.pct.toFixed(3)}%</td>
+      <td style="text-align:right;font-weight:600">S/ ${d.costo.toFixed(3)}</td>
+      <td><span class="badge badge-${d.metodo.toLowerCase()}">${d.metodo}</span></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('rowCount').textContent = rows.length;
+}
+
+filterTable();
+
+// ============================================================
+// TABS
+// ============================================================
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const panels = ['general','casab','casac','comparar','inventario'];
+    t.classList.toggle('active', panels[i]===name);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id===`panel-${name}`));
+}
+
+// DATE
+document.getElementById('currentDate').textContent = new Date().toLocaleDateString('es-PE', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+</script>
+</body>
+</html>
